@@ -1,0 +1,6 @@
+@InstaParser_HostAddress = http://localhost:5272
+
+GET {{InstaParser_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
