@@ -1,25 +1,24 @@
-
 using System.Text;
 using System.Text.Json;
 using System.Net;
-using Polly;
-using Polly.Retry;
 using InstaParser.Models;
 
-namespace InstaParser;
+namespace InstaParser.Services;
 
 /// <summary>
 /// Сервис для работы с Apify Instagram Scraper API
 /// </summary>
 public class ApifyService
 {
+    // Статический семафор для контроля общего числа одновременных запросов ко всем экземплярам сервиса
+    private static readonly SemaphoreSlim _semaphore = new(25, 25);
+
     private readonly HttpClient _httpClient;
     private readonly string _apiKey;
     private readonly string _baseUrl = "https://api.apify.com/v2";
     private readonly TimeSpan _timeout = TimeSpan.FromMinutes(60);
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger<ApifyService> _logger;
-    private readonly AsyncRetryPolicy<HttpResponseMessage> _retryPolicy;
 
     /// <summary>
     /// Инициализирует новый экземпляр сервиса Apify
@@ -32,7 +31,7 @@ public class ApifyService
         _logger = logger;
         _httpClient = httpClient;
         _httpClient.Timeout = _timeout;
-        _apiKey = "apify_api_26isaULBvYLcvffc5n67mqUIXXDgxV0GW7LJ";
+        _apiKey = "apify_api_yHq7PEcFZ3QMbUECL3s3hfsc6M5wl022jK3K";
         
         if (string.IsNullOrEmpty(_apiKey))
             throw new ArgumentNullException(nameof(_apiKey), "Apify API key is not configured");
@@ -41,22 +40,6 @@ public class ApifyService
         {
             PropertyNameCaseInsensitive = true
         };
-
-        _retryPolicy = Policy
-            .HandleResult<HttpResponseMessage>(r => 
-                r.StatusCode == HttpStatusCode.RequestTimeout || 
-                (int)r.StatusCode >= 500)
-            .WaitAndRetryAsync(
-                retryCount: 3,
-                sleepDurationProvider: retryAttempt => TimeSpan.FromSeconds(Math.Pow(2, retryAttempt)),
-                onRetry: (outcome, timespan, retryAttempt, context) =>
-                {
-                    _logger.LogWarning(
-                        "Попытка {RetryAttempt} запроса к Apify не удалась со статусом {StatusCode}. Повторный запрос через {RetryTimespan} секунд.",
-                        retryAttempt,
-                        outcome.Result.StatusCode,
-                        timespan.TotalSeconds);
-                });
     }
 
     public async Task<List<InstagramUser>> GetInstagramUsersDataAsync(ApifyRequest request)
@@ -71,6 +54,8 @@ public class ApifyService
     /// <returns>Список постов из Instagram</returns>
     private async Task<List<T>> GetApifyDataAsync<T>(ApifyRequest request, string actorId)
     {
+        // Ожидаем, пока семафор не освободится
+        await _semaphore.WaitAsync();
         try
         {
             _logger.LogInformation("Отправка запроса к Apify API для актора {ActorId}...", actorId);
@@ -82,16 +67,12 @@ public class ApifyService
 
             using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(60));
             
-            var response = await _retryPolicy.ExecuteAsync(async () => 
-            {
-                var result = await _httpClient.PostAsync(
-                    $"{_baseUrl}/acts/{actorId}/run-sync-get-dataset-items?token={_apiKey}",
-                    content,
-                    cts.Token);
+            var response = await _httpClient.PostAsync(
+                $"{_baseUrl}/acts/{actorId}/run-sync-get-dataset-items?token={_apiKey}",
+                content,
+                cts.Token);
                 
-                _logger.LogInformation("Получен ответ от Apify API: {StatusCode}", result.StatusCode);
-                return result;
-            });
+            _logger.LogInformation("Получен ответ от Apify API: {StatusCode}", response.StatusCode);
             
             if (!response.IsSuccessStatusCode)
             {
@@ -128,5 +109,10 @@ public class ApifyService
             _logger.LogError(ex, "Неожиданная ошибка при запросе к Apify API: {ErrorMessage}", ex.Message);
             throw;
         }
+        finally
+        {
+            // Освобождаем семафор, чтобы следующий запрос мог пройти
+            _semaphore.Release();
+        }
     }
-}
+} 

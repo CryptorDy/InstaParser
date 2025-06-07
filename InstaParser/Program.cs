@@ -1,13 +1,48 @@
+using InstaParser.Data;
+using Microsoft.EntityFrameworkCore;
+using InstaParser.Services;
+using AutoMapper;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Регистрация AutoMapper
+builder.Services.AddAutoMapper(typeof(Program));
+
+// Регистрация сервисов для парсинга
+builder.Services.AddHttpClient<ApifyService>();
+builder.Services.AddSingleton<IBackgroundTaskQueue>(ctx => new BackgroundTaskQueue(100)); // Емкость очереди
+builder.Services.AddScoped<IInstagramWorker, InstagramWorker>();
+builder.Services.AddScoped<IInstagramPersistenceService, InstagramPersistenceService>();
+builder.Services.AddHostedService<QueuedHostedService>();
+
 var app = builder.Build();
+
+// Инициализация БД
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    var logger = services.GetRequiredService<ILogger<Program>>();
+    try
+    {
+        var dbContext = services.GetRequiredService<ApplicationDbContext>();
+        await dbContext.Database.MigrateAsync();
+        logger.LogInformation("База данных успешно инициализирована.");
+    }
+    catch (Exception ex)
+    {
+        logger.LogError(ex, "Произошла ошибка при инициализации базы данных.");
+        // Можно добавить логику для остановки приложения, если БД критична
+    }
+}
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

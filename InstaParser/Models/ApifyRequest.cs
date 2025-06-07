@@ -23,7 +23,7 @@ public class ApifyRequest
     public string OnlyPostsNewerThan { get; set; }
 
     [JsonPropertyName("resultsLimit")]
-    public int? ResultsLimit { get; set; } = null;
+    public int ResultsLimit { get; set; }
 
     [JsonPropertyName("resultsType")]
     public string ResultsType { get; set; }

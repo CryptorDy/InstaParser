@@ -14,8 +14,8 @@ namespace InstaParser.Data.Entities
         public string Url { get; set; }
         public string FullName { get; set; }
         public string Biography { get; set; }
-        public string ExternalUrl { get; set; }
-        public string ExternalUrlShimmed { get; set; }
+        public string? ExternalUrl { get; set; }
+        public string? ExternalUrlShimmed { get; set; }
         public long FollowersCount { get; set; }
         public long FollowsCount { get; set; }
         public bool HasChannel { get; set; }
