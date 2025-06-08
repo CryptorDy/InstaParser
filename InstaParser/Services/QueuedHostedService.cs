@@ -23,23 +23,20 @@ public class QueuedHostedService : BackgroundService
             {
                 var workItem = await _taskQueue.DequeueBackgroundWorkItemAsync(stoppingToken);
                 
-                _logger.LogInformation("Задание для {WorkItem} получено. Запуск воркера...", workItem);
+                _logger.LogInformation("New background task dequeued.");
 
-                // Запускаем воркер в отдельном потоке, чтобы не блокировать обработку очереди
-                 _ = Task.Run(async () =>
-                 {
-                     try
-                     {
-                         // Создаем новый scope для каждого воркера
-                         using var scope = _serviceProvider.CreateScope();
-                         var worker = scope.ServiceProvider.GetRequiredService<IInstagramWorker>();
-                         await worker.StartParsingLoopAsync(workItem, stoppingToken);
-                     }
-                     catch (Exception ex)
-                     {
-                         _logger.LogError(ex, "Ошибка при выполнении воркера для {WorkItem}.", workItem);
-                     }
-                 }, stoppingToken);
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        // workItem is now a delegate that encapsulates the work
+                        await workItem(_serviceProvider, stoppingToken);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Error occurred executing a background task.");
+                    }
+                }, stoppingToken);
             }
             catch (OperationCanceledException)
             {

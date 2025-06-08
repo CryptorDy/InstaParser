@@ -22,6 +22,41 @@ namespace InstaParser.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("InstaParser.Data.Entities.AccountAnalysisEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AnalysisDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("InstagramUserId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsDanger")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsExpert")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstagramUserId")
+                        .IsUnique();
+
+                    b.ToTable("AccountAnalyses");
+                });
+
             modelBuilder.Entity("InstaParser.Data.Entities.ExternalUrlEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -268,6 +303,17 @@ namespace InstaParser.Migrations
                     b.ToTable("RelatedProfiles");
                 });
 
+            modelBuilder.Entity("InstaParser.Data.Entities.AccountAnalysisEntity", b =>
+                {
+                    b.HasOne("InstaParser.Data.Entities.InstagramUserEntity", "InstagramUser")
+                        .WithOne("AccountAnalysis")
+                        .HasForeignKey("InstaParser.Data.Entities.AccountAnalysisEntity", "InstagramUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("InstagramUser");
+                });
+
             modelBuilder.Entity("InstaParser.Data.Entities.ExternalUrlEntity", b =>
                 {
                     b.HasOne("InstaParser.Data.Entities.InstagramUserEntity", "InstagramUser")
@@ -303,6 +349,9 @@ namespace InstaParser.Migrations
 
             modelBuilder.Entity("InstaParser.Data.Entities.InstagramUserEntity", b =>
                 {
+                    b.Navigation("AccountAnalysis")
+                        .IsRequired();
+
                     b.Navigation("ExternalUrls");
 
                     b.Navigation("Posts");

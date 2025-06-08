@@ -13,6 +13,7 @@ namespace InstaParser.Data
         public DbSet<InstagramPostEntity> InstagramPosts { get; set; }
         public DbSet<RelatedProfileEntity> RelatedProfiles { get; set; }
         public DbSet<ExternalUrlEntity> ExternalUrls { get; set; }
+        public DbSet<AccountAnalysisEntity> AccountAnalyses { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -32,6 +33,11 @@ namespace InstaParser.Data
                 .HasMany(u => u.ExternalUrls)
                 .WithOne(e => e.InstagramUser)
                 .HasForeignKey(e => e.InstagramUserId);
+
+            modelBuilder.Entity<InstagramUserEntity>()
+                .HasOne(u => u.AccountAnalysis)
+                .WithOne(a => a.InstagramUser)
+                .HasForeignKey<AccountAnalysisEntity>(a => a.InstagramUserId);
         }
     }
 } 

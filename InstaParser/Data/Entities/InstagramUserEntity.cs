@@ -34,5 +34,6 @@ namespace InstaParser.Data.Entities
         public virtual ICollection<InstagramPostEntity> Posts { get; set; } = new List<InstagramPostEntity>();
         public virtual ICollection<RelatedProfileEntity> RelatedProfiles { get; set; } = new List<RelatedProfileEntity>();
         public virtual ICollection<ExternalUrlEntity> ExternalUrls { get; set; } = new List<ExternalUrlEntity>();
+        public virtual AccountAnalysisEntity AccountAnalysis { get; set; }
     }
 } 

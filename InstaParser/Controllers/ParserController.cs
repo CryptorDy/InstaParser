@@ -30,7 +30,14 @@ public class ParserController : ControllerBase
 
         foreach (var username in usernames)
         {
-            _queue.QueueBackgroundWorkItemAsync(username);
+            _ = _queue.QueueBackgroundWorkItemAsync(async (serviceProvider, cancellationToken) =>
+            {
+                await using var scope = serviceProvider.CreateAsyncScope();
+                var worker = scope.ServiceProvider.GetRequiredService<IInstagramWorker>();
+                _logger.LogInformation("Starting Instagram worker for user {Username}.", username);
+                await worker.StartParsingLoopAsync(username, cancellationToken);
+                _logger.LogInformation("Instagram worker for user {Username} finished.", username);
+            });
             _logger.LogInformation("Пользователь {Username} добавлен в очередь на парсинг.", username);
         }
 
@@ -54,7 +61,14 @@ public class ParserController : ControllerBase
         
         foreach (var username in randomUsernames)
         {
-            _queue.QueueBackgroundWorkItemAsync(username);
+            _ = _queue.QueueBackgroundWorkItemAsync(async (serviceProvider, cancellationToken) =>
+            {
+                await using var scope = serviceProvider.CreateAsyncScope();
+                var worker = scope.ServiceProvider.GetRequiredService<IInstagramWorker>();
+                _logger.LogInformation("Starting Instagram worker for random user {Username}.", username);
+                await worker.StartParsingLoopAsync(username, cancellationToken);
+                _logger.LogInformation("Instagram worker for random user {Username} finished.", username);
+            });
             _logger.LogInformation("Случайный пользователь {Username} добавлен в очередь на парсинг.", username);
         }
 

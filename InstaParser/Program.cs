@@ -1,6 +1,7 @@
 using InstaParser.Data;
 using Microsoft.EntityFrameworkCore;
 using InstaParser.Services;
+using InstaParser.Models;
 using AutoMapper;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,6 +24,11 @@ builder.Services.AddSingleton<IBackgroundTaskQueue>(ctx => new BackgroundTaskQue
 builder.Services.AddScoped<IInstagramWorker, InstagramWorker>();
 builder.Services.AddScoped<IInstagramPersistenceService, InstagramPersistenceService>();
 builder.Services.AddHostedService<QueuedHostedService>();
+
+// Сервис для работы с OpenRouter
+builder.Services.Configure<OpenRouterSettings>(builder.Configuration.GetSection("OpenRouter"));
+builder.Services.AddHttpClient<OpenRouterService>();
+builder.Services.AddScoped<IAccountAnalysisWorker, AccountAnalysisWorker>();
 
 var app = builder.Build();
 

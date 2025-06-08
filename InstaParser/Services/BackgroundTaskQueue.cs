@@ -4,14 +4,13 @@ namespace InstaParser.Services;
 
 public interface IBackgroundTaskQueue
 {
-    ValueTask QueueBackgroundWorkItemAsync(string workItem);
-
-    ValueTask<string> DequeueBackgroundWorkItemAsync(CancellationToken cancellationToken);
+    ValueTask QueueBackgroundWorkItemAsync(Func<IServiceProvider, CancellationToken, Task> workItem);
+    ValueTask<Func<IServiceProvider, CancellationToken, Task>> DequeueBackgroundWorkItemAsync(CancellationToken cancellationToken);
 }
 
 public class BackgroundTaskQueue : IBackgroundTaskQueue
 {
-    private readonly Channel<string> _queue;
+    private readonly Channel<Func<IServiceProvider, CancellationToken, Task>> _queue;
 
     public BackgroundTaskQueue(int capacity)
     {
@@ -19,10 +18,10 @@ public class BackgroundTaskQueue : IBackgroundTaskQueue
         {
             FullMode = BoundedChannelFullMode.Wait
         };
-        _queue = Channel.CreateBounded<string>(options);
+        _queue = Channel.CreateBounded<Func<IServiceProvider, CancellationToken, Task>>(options);
     }
 
-    public async ValueTask QueueBackgroundWorkItemAsync(string workItem)
+    public async ValueTask QueueBackgroundWorkItemAsync(Func<IServiceProvider, CancellationToken, Task> workItem)
     {
         if (workItem == null)
         {
@@ -32,10 +31,9 @@ public class BackgroundTaskQueue : IBackgroundTaskQueue
         await _queue.Writer.WriteAsync(workItem);
     }
 
-    public async ValueTask<string> DequeueBackgroundWorkItemAsync(CancellationToken cancellationToken)
+    public async ValueTask<Func<IServiceProvider, CancellationToken, Task>> DequeueBackgroundWorkItemAsync(CancellationToken cancellationToken)
     {
         var workItem = await _queue.Reader.ReadAsync(cancellationToken);
-
         return workItem;
     }
 } 
