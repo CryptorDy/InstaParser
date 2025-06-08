@@ -40,6 +40,11 @@ builder.Services.Configure<OpenRouterSettings>(builder.Configuration.GetSection(
 builder.Services.AddHttpClient<OpenRouterService>();
 builder.Services.AddScoped<IAccountAnalysisWorker, AccountAnalysisWorker>();
 
+// Регистрация сервисов для индексации аккаунтов
+builder.Services.AddHttpClient<IAccountIndexerService, AccountIndexerService>();
+builder.Services.AddSingleton<AccountIndexerWorker>();
+builder.Services.AddHostedService(provider => provider.GetRequiredService<AccountIndexerWorker>());
+
 var app = builder.Build();
 
 // Инициализация БД

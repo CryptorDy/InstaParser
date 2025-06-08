@@ -1,0 +1,40 @@
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: instaparser-api
+    restart: unless-stopped
+    ports:
+      - "5085:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ConnectionStrings__DefaultConnection=Server=db;Port=5432;Database=InstaData;User Id=postgres;Password=postgres;Include Error Detail=true
+    depends_on:
+      - db
+    networks:
+      - instaparser-network
+
+  db:
+    image: postgres:16
+    container_name: instaparser-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=InstaData
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - instaparser-network
+
+networks:
+  instaparser-network:
+    driver: bridge
+
+volumes:
+  postgres-data: 

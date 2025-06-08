@@ -39,6 +39,9 @@ namespace InstaParser.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("Indexed")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("InstagramUserId")
                         .IsRequired()
                         .HasColumnType("text");
