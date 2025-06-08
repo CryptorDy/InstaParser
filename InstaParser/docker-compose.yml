@@ -8,10 +8,11 @@ services:
     container_name: instaparser-api
     restart: unless-stopped
     ports:
-      - "5085:80"
+      - "8080:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=Server=db;Port=5432;Database=InstaData;User Id=postgres;Password=postgres;Include Error Detail=true
+      - ASPNETCORE_URLS=http://+:8080
     depends_on:
       - db
     networks:

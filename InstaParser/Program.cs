@@ -4,6 +4,9 @@ using InstaParser.Services;
 using InstaParser.Models;
 using AutoMapper;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -71,6 +74,14 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+else
+{
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+// Добавляем простой маршрут для проверки работоспособности
+app.MapGet("/", () => "InstaParser API is running!");
 
 app.UseHttpsRedirection();
 
