@@ -57,6 +57,26 @@ namespace InstaParser.Migrations
                     b.ToTable("AccountAnalyses");
                 });
 
+            modelBuilder.Entity("InstaParser.Data.Entities.ApifyTokenEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("LastUsedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ApifyTokens");
+                });
+
             modelBuilder.Entity("InstaParser.Data.Entities.ExternalUrlEntity", b =>
                 {
                     b.Property<int>("Id")

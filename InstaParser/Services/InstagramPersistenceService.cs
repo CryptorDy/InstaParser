@@ -58,6 +58,8 @@ public class InstagramPersistenceService : IInstagramPersistenceService
         _logger.LogInformation("Новый пользователь {Username}. Сохранение данных...", user.Username);
         var userEntity = _mapper.Map<InstagramUserEntity>(user);
         
+        userEntity.BusinessCategoryName ??= string.Empty;
+        
         // Маппим дочерние коллекции для нового пользователя
         userEntity.Posts = user.LatestPosts.Concat(user.LatestIgtvVideos)
             .Select(p => _mapper.Map<InstagramPostEntity>(p)).ToList();
@@ -77,6 +79,8 @@ public class InstagramPersistenceService : IInstagramPersistenceService
 
         // Обновляем скалярные свойства пользователя
         _mapper.Map(user, existingUser);
+        
+        existingUser.BusinessCategoryName ??= string.Empty;
 
         // --- Обработка дубликатов для дочерних коллекций ---
 

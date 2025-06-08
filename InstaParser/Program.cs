@@ -3,12 +3,21 @@ using Microsoft.EntityFrameworkCore;
 using InstaParser.Services;
 using InstaParser.Models;
 using AutoMapper;
+using Microsoft.Extensions.Logging;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Создаем фабрику логгеров, которая отключает EF логирование
+var loggerFactory = LoggerFactory.Create(builder => 
+{
+    builder.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
+    builder.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
+});
+
 // Add services to the container.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+           .UseLoggerFactory(loggerFactory));
 
 builder.Services.AddControllers();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
@@ -20,6 +29,7 @@ builder.Services.AddAutoMapper(typeof(Program));
 
 // Регистрация сервисов для парсинга
 builder.Services.AddHttpClient<ApifyService>();
+builder.Services.AddScoped<ApifyTokenService>();
 builder.Services.AddSingleton<IBackgroundTaskQueue>(ctx => new BackgroundTaskQueue(100)); // Емкость очереди
 builder.Services.AddScoped<IInstagramWorker, InstagramWorker>();
 builder.Services.AddScoped<IInstagramPersistenceService, InstagramPersistenceService>();

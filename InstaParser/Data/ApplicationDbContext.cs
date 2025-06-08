@@ -14,6 +14,7 @@ namespace InstaParser.Data
         public DbSet<RelatedProfileEntity> RelatedProfiles { get; set; }
         public DbSet<ExternalUrlEntity> ExternalUrls { get; set; }
         public DbSet<AccountAnalysisEntity> AccountAnalyses { get; set; }
+        public DbSet<ApifyTokenEntity> ApifyTokens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

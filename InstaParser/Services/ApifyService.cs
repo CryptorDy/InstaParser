@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Net;
 using InstaParser.Models;
+using System.Threading.Tasks;
 
 namespace InstaParser.Services;
 
@@ -14,32 +15,32 @@ public class ApifyService
     private static readonly SemaphoreSlim _semaphore = new(25, 25);
 
     private readonly HttpClient _httpClient;
-    private readonly string _apiKey;
+    private readonly ApifyTokenService _tokenService;
     private readonly string _baseUrl = "https://api.apify.com/v2";
     private readonly TimeSpan _timeout = TimeSpan.FromMinutes(60);
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger<ApifyService> _logger;
+    private string apiKey;
 
     /// <summary>
     /// Инициализирует новый экземпляр сервиса Apify
     /// </summary>
     /// <param name="httpClient">HTTP клиент</param>
-    /// <param name="configuration">Конфигурация приложения</param>
+    /// <param name="tokenService">Сервис для работы с токенами</param>
     /// <param name="logger">Логгер</param>
-    public ApifyService(HttpClient httpClient, IConfiguration configuration, ILogger<ApifyService> logger)
+    public ApifyService(HttpClient httpClient, ApifyTokenService tokenService, ILogger<ApifyService> logger)
     {
         _logger = logger;
         _httpClient = httpClient;
         _httpClient.Timeout = _timeout;
-        _apiKey = "apify_api_yHq7PEcFZ3QMbUECL3s3hfsc6M5wl022jK3K";
-        
-        if (string.IsNullOrEmpty(_apiKey))
-            throw new ArgumentNullException(nameof(_apiKey), "Apify API key is not configured");
+        _tokenService = tokenService;
 
         _jsonOptions = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true
         };
+
+        apiKey = _tokenService.GetNextAvailableTokenAsync().Result;
     }
 
     public async Task<List<InstagramUser>> GetInstagramUsersDataAsync(ApifyRequest request)
@@ -54,45 +55,44 @@ public class ApifyService
     /// <returns>Список постов из Instagram</returns>
     private async Task<List<T>> GetApifyDataAsync<T>(ApifyRequest request, string actorId)
     {
-        // Ожидаем, пока семафор не освободится
         await _semaphore.WaitAsync();
         try
         {
-            _logger.LogInformation("Отправка запроса к Apify API для актора {ActorId}...", actorId);
-            
             var content = new StringContent(
                 JsonSerializer.Serialize(request),
                 Encoding.UTF8,
                 "application/json");
 
-            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(60));
-            
+            using var cts = new CancellationTokenSource(_timeout);
+
             var response = await _httpClient.PostAsync(
-                $"{_baseUrl}/acts/{actorId}/run-sync-get-dataset-items?token={_apiKey}",
+                $"{_baseUrl}/acts/{actorId}/run-sync-get-dataset-items?token={apiKey}",
                 content,
                 cts.Token);
-                
-            _logger.LogInformation("Получен ответ от Apify API: {StatusCode}", response.StatusCode);
-            
-            if (!response.IsSuccessStatusCode)
+
+            if (response.IsSuccessStatusCode)
             {
-                var statusCode = (int)response.StatusCode;
-                var body = await response.Content.ReadAsStringAsync();
-                _logger.LogError("Ошибка HTTP {StatusCode} при запросе к Apify API: {Body}", statusCode, body);
-                
-                throw new HttpRequestException(
-                    $"Ошибка HTTP {statusCode} при запросе к Apify API: {body}", 
-                    null, 
-                    response.StatusCode);
+                await _tokenService.UpdateTokenUsageAsync(apiKey);
+                _logger.LogInformation("Успешно получены данные от Apify API");
+                var jsonResponse = await response.Content.ReadAsStringAsync();
+                var data = JsonSerializer.Deserialize<List<T>>(jsonResponse, _jsonOptions) ?? new List<T>();
+                _logger.LogInformation("Десериализовано {Count} элементов типа {TypeName}", data.Count, typeof(T).Name);
+                return data;
             }
 
-            _logger.LogInformation("Успешно получены данные от Apify API");
-            var jsonResponse = await response.Content.ReadAsStringAsync();
-            var data = JsonSerializer.Deserialize<List<T>>(jsonResponse, _jsonOptions) 
-                    ?? new List<T>();
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                _logger.LogWarning("Токен Apify был отклонен (403 Forbidden). Попытка использовать следующий токен.");
+                await _tokenService.UpdateTokenUsageAsync(apiKey);
+                apiKey = await _tokenService.GetNextAvailableTokenAsync();
+            }
+
+            var errorBody = await response.Content.ReadAsStringAsync();
+            _logger.LogError("Ошибка HTTP {StatusCode} при запросе к Apify API: {Body}", response.StatusCode, errorBody);
+            response.EnsureSuccessStatusCode();
             
-            _logger.LogInformation("Десериализовано {Count} элементов типа {TypeName}", (data as ICollection<T>)?.Count ?? 0, typeof(T).Name);
-            return data;
+
+            throw new Exception($"Не удалось выполнить запрос к Apify API.");
         }
         catch (OperationCanceledException ex)
         {
@@ -106,13 +106,12 @@ public class ApifyService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Неожиданная ошибка при запросе к Apify API: {ErrorMessage}", ex.Message);
+            _logger.LogError(ex, "Произошла ошибка при работе с Apify API: {ErrorMessage}", ex.Message);
             throw;
         }
         finally
         {
-            // Освобождаем семафор, чтобы следующий запрос мог пройти
             _semaphore.Release();
         }
     }
-} 
+}
