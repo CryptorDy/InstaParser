@@ -50,7 +50,7 @@ public class ParserController : ControllerBase
         var randomUsernames = await _context.RelatedProfiles
             .AsNoTracking()
             .OrderBy(r => Guid.NewGuid())
-            .Take(17)
+            .Take(14)
             .Select(p => p.Username)
             .ToListAsync();
             
