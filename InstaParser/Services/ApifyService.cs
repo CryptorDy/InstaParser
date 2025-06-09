@@ -92,6 +92,12 @@ public class ApifyService
                 await _tokenService.UpdateTokenUsageAsync(apiKey);
                 apiKey = await _tokenService.GetNextAvailableTokenAsync();
             }
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                _logger.LogWarning("Токен Apify был отклонен (401 Unauthorized). Попытка использовать следующий токен.");
+                await _tokenService.UpdateTokenUsageAsync(apiKey);
+                apiKey = await _tokenService.GetNextAvailableTokenAsync();
+            }
 
             var errorBody = await response.Content.ReadAsStringAsync();
             _logger.LogError("Ошибка HTTP {StatusCode} при запросе к Apify API: {Body}", response.StatusCode, errorBody);
