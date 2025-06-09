@@ -47,7 +47,6 @@ namespace InstaParser.Services
             {
                 tokenEntity.LastUsedDate = DateTime.UtcNow;
                 await _context.SaveChangesAsync();
-                _logger.LogInformation("Дата использования токена Apify с ID {TokenId} обновлена.", tokenEntity.Id);
             }
             else
             {

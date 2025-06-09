@@ -20,7 +20,7 @@ public class ApifyService
     private readonly TimeSpan _timeout = TimeSpan.FromMinutes(60);
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger<ApifyService> _logger;
-    private string apiKey;
+    private string? apiKey;
 
     /// <summary>
     /// Инициализирует новый экземпляр сервиса Apify
@@ -40,7 +40,6 @@ public class ApifyService
             PropertyNameCaseInsensitive = true
         };
 
-        apiKey = _tokenService.GetNextAvailableTokenAsync().Result;
     }
 
     public async Task<List<InstagramUser>> GetInstagramUsersDataAsync(ApifyRequest request)
@@ -58,6 +57,12 @@ public class ApifyService
         await _semaphore.WaitAsync();
         try
         {
+            // Ленивая инициализация токена
+            if (apiKey == null)
+            {
+                apiKey = await _tokenService.GetNextAvailableTokenAsync();
+            }
+
             var content = new StringContent(
                 JsonSerializer.Serialize(request),
                 Encoding.UTF8,
@@ -70,8 +75,6 @@ public class ApifyService
             requestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
             requestMessage.Content = content;
 
-            _logger.LogInformation("====== " + apiKey);
-            
             var response = await _httpClient.SendAsync(requestMessage, cts.Token);
 
             if (response.IsSuccessStatusCode)
@@ -80,7 +83,6 @@ public class ApifyService
                 _logger.LogInformation("Успешно получены данные от Apify API");
                 var jsonResponse = await response.Content.ReadAsStringAsync();
                 var data = JsonSerializer.Deserialize<List<T>>(jsonResponse, _jsonOptions) ?? new List<T>();
-                _logger.LogInformation("Десериализовано {Count} элементов типа {TypeName}", data.Count, typeof(T).Name);
                 return data;
             }
 

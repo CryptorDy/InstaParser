@@ -52,11 +52,6 @@ public class AccountAnalysisWorker : IAccountAnalysisWorker
             {
                 var userProcessed = await TryProcessNextUser(stoppingToken);
                 
-                if (!userProcessed)
-                {
-                    _logger.LogInformation("No available users. Will check again in {Seconds} seconds.", delayBetweenAttemptsSec);
-                }
-
                 // Всегда ждем перед следующей попыткой
                 await Task.Delay(TimeSpan.FromSeconds(delayBetweenAttemptsSec), stoppingToken);
             }

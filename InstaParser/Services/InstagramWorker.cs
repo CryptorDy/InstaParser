@@ -71,7 +71,6 @@ public class InstagramWorker : IInstagramWorker
                 }
 
                 // 2. Если не в БД, идем в Apify
-                _logger.LogInformation("Пользователь {Username} не найден в БД. Начинаю парсинг через API.", currentUsername);
                 var apifyRequest = new ApifyRequest
                 {
                     AddParentData = false,
@@ -174,23 +173,10 @@ public class InstagramWorker : IInstagramWorker
             using var scope = _scopeFactory.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            // Устанавливаем максимальное время выполнения запроса
-            var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseNpgsql(dbContext.Database.GetConnectionString(), 
-                    npgsqlOptionsAction: sqlOptions => sqlOptions.CommandTimeout(120)) // 2 минуты на запрос
-                .Options;
-
-            using var contextWithTimeout = new ApplicationDbContext(options);
-            
-            // Выполняем запрос с новыми настройками таймаута
-            var processedUsernames = contextWithTimeout.InstagramUsers
+            // Используем более эффективный запрос с LEFT JOIN вместо Contains
+            var randomProfile = await dbContext.RelatedProfiles
                 .AsNoTracking()
-                .Select(u => u.Username)
-                .ToList(); // Материализуем список сразу
-
-            var randomProfile = await contextWithTimeout.RelatedProfiles
-                .AsNoTracking()
-                .Where(rp => !processedUsernames.Contains(rp.Username))
+                .Where(rp => !dbContext.InstagramUsers.Any(u => u.Username == rp.Username))
                 .OrderBy(r => Guid.NewGuid())
                 .FirstOrDefaultAsync(cancellationToken);
 
