@@ -48,7 +48,7 @@ namespace InstaParser.Services
             _logger.LogInformation("Текущее состояние IsRunning: {0}", _isRunning);
             
             _timer = new Timer(DoWork, null, TimeSpan.Zero, TimeSpan.FromMinutes(1));
-            _logger.LogInformation("Таймер настроен на запуск каждые 2 минуты");
+            _logger.LogInformation("Таймер настроен на запуск каждые 1 минута");
             
             return Task.CompletedTask;
         }
@@ -59,7 +59,6 @@ namespace InstaParser.Services
             
             if (!_isRunning)
             {
-                _logger.LogInformation("Задача индексации пропущена, так как сервис не активирован (IsRunning = false)");
                 return;
             }
 

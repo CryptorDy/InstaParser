@@ -19,7 +19,15 @@ var loggerFactory = LoggerFactory.Create(builder =>
 
 // Add services to the container.
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"), 
+                    npgsqlOptions => {
+                        // Увеличиваем таймауты для предотвращения ошибок при длительных операциях
+                        npgsqlOptions.CommandTimeout(180); // 3 минуты для команд
+                        npgsqlOptions.EnableRetryOnFailure(
+                            maxRetryCount: 5,
+                            maxRetryDelay: TimeSpan.FromSeconds(30),
+                            errorCodesToAdd: null);
+                    })
            .UseLoggerFactory(loggerFactory));
 
 builder.Services.AddControllers();

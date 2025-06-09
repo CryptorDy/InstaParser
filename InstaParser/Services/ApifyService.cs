@@ -64,11 +64,15 @@ public class ApifyService
                 "application/json");
 
             using var cts = new CancellationTokenSource(_timeout);
+            
+            // Создаем запрос с Bearer токеном в заголовке
+            var requestMessage = new HttpRequestMessage(HttpMethod.Post, $"{_baseUrl}/acts/{actorId}/run-sync-get-dataset-items");
+            requestMessage.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", apiKey);
+            requestMessage.Content = content;
 
-            var response = await _httpClient.PostAsync(
-                $"{_baseUrl}/acts/{actorId}/run-sync-get-dataset-items?token={apiKey}",
-                content,
-                cts.Token);
+            _logger.LogInformation("====== " + apiKey);
+            
+            var response = await _httpClient.SendAsync(requestMessage, cts.Token);
 
             if (response.IsSuccessStatusCode)
             {

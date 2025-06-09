@@ -168,24 +168,46 @@ public class InstagramWorker : IInstagramWorker
     private async Task<string> GetNextUnprocessedUsernameAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Ищем случайный, еще не обработанный профиль в базе данных.");
-        using var scope = _scopeFactory.CreateScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-
-        var processedUsernames = dbContext.InstagramUsers.Select(u => u.Username);
-
-        var randomProfile = await dbContext.RelatedProfiles
-            .AsNoTracking()
-            .Where(rp => !processedUsernames.Contains(rp.Username))
-            .OrderBy(r => Guid.NewGuid())
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (randomProfile == null)
+        
+        try 
         {
-            _logger.LogWarning("Не удалось найти необработанные профили в базе данных.");
-            return null;
-        }
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-        _logger.LogInformation("Найден случайный необработанный профиль: {NextUsername}", randomProfile.Username);
-        return randomProfile.Username;
+            // Устанавливаем максимальное время выполнения запроса
+            var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseNpgsql(dbContext.Database.GetConnectionString(), 
+                    npgsqlOptionsAction: sqlOptions => sqlOptions.CommandTimeout(120)) // 2 минуты на запрос
+                .Options;
+
+            using var contextWithTimeout = new ApplicationDbContext(options);
+            
+            // Выполняем запрос с новыми настройками таймаута
+            var processedUsernames = contextWithTimeout.InstagramUsers
+                .AsNoTracking()
+                .Select(u => u.Username)
+                .ToList(); // Материализуем список сразу
+
+            var randomProfile = await contextWithTimeout.RelatedProfiles
+                .AsNoTracking()
+                .Where(rp => !processedUsernames.Contains(rp.Username))
+                .OrderBy(r => Guid.NewGuid())
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (randomProfile == null)
+            {
+                _logger.LogWarning("Не удалось найти необработанные профили в базе данных.");
+                return null;
+            }
+
+            _logger.LogInformation("Найден случайный необработанный профиль: {NextUsername}", randomProfile.Username);
+            return randomProfile.Username;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при получении следующего необработанного профиля из базы данных.");
+            // Возвращаем резервное имя пользователя в случае ошибки
+            return "instagram"; // Официальный аккаунт Instagram как резервный вариант
+        }
     }
 } 
