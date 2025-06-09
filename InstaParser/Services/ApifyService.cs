@@ -79,7 +79,6 @@ public class ApifyService
 
             if (response.IsSuccessStatusCode)
             {
-                await _tokenService.UpdateTokenUsageAsync(apiKey);
                 _logger.LogInformation("Успешно получены данные от Apify API");
                 var jsonResponse = await response.Content.ReadAsStringAsync();
                 var data = JsonSerializer.Deserialize<List<T>>(jsonResponse, _jsonOptions) ?? new List<T>();
