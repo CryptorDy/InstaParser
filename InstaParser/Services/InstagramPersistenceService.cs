@@ -60,16 +60,42 @@ public class InstagramPersistenceService : IInstagramPersistenceService
         
         userEntity.BusinessCategoryName ??= string.Empty;
         
-        // Маппим дочерние коллекции для нового пользователя
-        userEntity.Posts = user.LatestPosts.Concat(user.LatestIgtvVideos)
-            .Select(p => _mapper.Map<InstagramPostEntity>(p)).ToList();
-        userEntity.RelatedProfiles = user.RelatedProfiles
+        // Получаем все ID постов, которые уже существуют в базе данных
+        var allPosts = (user.LatestPosts ?? new List<InstagramPost>()).Concat(user.LatestIgtvVideos ?? new List<InstagramPost>());
+        var allNewPostIds = allPosts.Select(p => p.Id).ToList();
+        
+        if (allNewPostIds.Any())
+        {
+            var existingPostIds = await dbContext.InstagramPosts
+                .AsNoTracking()
+                .Where(p => allNewPostIds.Contains(p.Id))
+                .Select(p => p.Id)
+                .ToListAsync();
+            
+            // Маппим дочерние коллекции для нового пользователя, исключая уже существующие посты
+            userEntity.Posts = allPosts
+                .Where(p => !existingPostIds.Contains(p.Id))
+                .Select(p => _mapper.Map<InstagramPostEntity>(p)).ToList();
+                
+            if (existingPostIds.Any())
+            {
+                _logger.LogInformation("Исключено {ExistingPostsCount} уже существующих постов из {TotalPostsCount} для пользователя {Username}.", 
+                    existingPostIds.Count, allNewPostIds.Count, user.Username);
+            }
+        }
+        else
+        {
+            userEntity.Posts = new List<InstagramPostEntity>();
+        }
+            
+        userEntity.RelatedProfiles = (user.RelatedProfiles ?? new List<RelatedProfile>())
             .Select(rp => _mapper.Map<RelatedProfileEntity>(rp)).ToList();
-        userEntity.ExternalUrls = user.ExternalUrls
+        userEntity.ExternalUrls = (user.ExternalUrls ?? new List<ExternalUrl>())
             .Select(eu => _mapper.Map<ExternalUrlEntity>(eu)).ToList();
             
         dbContext.InstagramUsers.Add(userEntity);
         await dbContext.SaveChangesAsync();
+        
         _logger.LogInformation("Пользователь {Username} и его данные успешно сохранены.", user.Username);
     }
 
@@ -84,20 +110,39 @@ public class InstagramPersistenceService : IInstagramPersistenceService
 
         // --- Обработка дубликатов для дочерних коллекций ---
 
-        // 1. Посты
+        // 1. Посты - проверяем глобальное существование в базе данных
         var existingPostIds = existingUser.Posts.Select(p => p.Id).ToHashSet();
-        var newPosts = user.LatestPosts.Concat(user.LatestIgtvVideos)
-            .Where(p => !existingPostIds.Contains(p.Id))
-            .Select(p => _mapper.Map<InstagramPostEntity>(p));
-
-        foreach (var post in newPosts)
+        var allPosts = (user.LatestPosts ?? new List<InstagramPost>()).Concat(user.LatestIgtvVideos ?? new List<InstagramPost>());
+        var allNewPostIds = allPosts.Select(p => p.Id).ToList();
+        
+        if (allNewPostIds.Any())
         {
-            existingUser.Posts.Add(post);
+            // Проверяем, какие посты уже существуют глобально в базе данных
+            var globallyExistingPostIds = await dbContext.InstagramPosts
+                .AsNoTracking()
+                .Where(p => allNewPostIds.Contains(p.Id))
+                .Select(p => p.Id)
+                .ToListAsync();
+            
+            var newPosts = allPosts
+                .Where(p => !existingPostIds.Contains(p.Id) && !globallyExistingPostIds.Contains(p.Id))
+                .Select(p => _mapper.Map<InstagramPostEntity>(p));
+
+            foreach (var post in newPosts)
+            {
+                existingUser.Posts.Add(post);
+            }
+            
+            if (globallyExistingPostIds.Any())
+            {
+                _logger.LogInformation("Исключено {ExistingPostsCount} уже существующих постов из {TotalPostsCount} для пользователя {Username}.", 
+                    globallyExistingPostIds.Count, allNewPostIds.Count, user.Username);
+            }
         }
 
         // 2. Связанные профили
         var existingRelatedUsernames = existingUser.RelatedProfiles.Select(rp => rp.Username).ToHashSet();
-        var newRelatedProfiles = user.RelatedProfiles
+        var newRelatedProfiles = (user.RelatedProfiles ?? new List<RelatedProfile>())
             .Where(rp => !existingRelatedUsernames.Contains(rp.Username))
             .Select(rp => _mapper.Map<RelatedProfileEntity>(rp));
 
@@ -108,7 +153,7 @@ public class InstagramPersistenceService : IInstagramPersistenceService
 
         // 3. Внешние ссылки
         var existingUrls = existingUser.ExternalUrls.Select(eu => eu.Url).ToHashSet();
-        var newExternalUrls = user.ExternalUrls
+        var newExternalUrls = (user.ExternalUrls ?? new List<ExternalUrl>())
             .Where(eu => !existingUrls.Contains(eu.Url))
             .Select(eu => _mapper.Map<ExternalUrlEntity>(eu));
         
