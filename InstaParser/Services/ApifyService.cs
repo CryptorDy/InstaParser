@@ -39,7 +39,7 @@ public class ApifyService
         {
             PropertyNameCaseInsensitive = true
         };
-
+        apiKey = _tokenService.GetNextAvailableTokenAsync().Result;
     }
 
     public async Task<List<InstagramUser>> GetInstagramUsersDataAsync(ApifyRequest request)
@@ -57,12 +57,6 @@ public class ApifyService
         await _semaphore.WaitAsync();
         try
         {
-            // Ленивая инициализация токена
-            if (apiKey == null)
-            {
-                apiKey = await _tokenService.GetNextAvailableTokenAsync();
-            }
-
             var content = new StringContent(
                 JsonSerializer.Serialize(request),
                 Encoding.UTF8,
