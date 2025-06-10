@@ -4,3 +4,18 @@ GET {{InstaParser_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+# Получение данных аккаунта по имени пользователя
+GET {{baseUrl}}/api/accounts/instagram
+Accept: application/json
+
+###
+# Получение данных аккаунтов по списку имен пользователей
+POST {{baseUrl}}/api/accounts/get-by-usernames
+Content-Type: application/json
+Accept: application/json
+
+[
+  "instagram",
+  "facebook",
+  "meta"
+]
