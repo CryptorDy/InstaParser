@@ -93,7 +93,6 @@ public class InstagramWorker : IInstagramWorker
                 }
 
                 await _persistenceService.SaveUserDataAsync(userFromApi);
-                _logger.LogInformation("Данные для {Username} сохранены в БД.", currentUsername);
 
                 // 3. Решаем, куда двигаться дальше, на основе биографии
                 if (!IsRussian(userFromApi.Biography))
@@ -108,7 +107,6 @@ public class InstagramWorker : IInstagramWorker
                 }
                 else
                 {
-                    _logger.LogInformation("Биография пользователя {Username} на русском. Используем связанные профили.", currentUsername);
                     if (userFromApi.RelatedProfiles != null && userFromApi.RelatedProfiles.Any())
                     {
                         var nextProfile = userFromApi.RelatedProfiles[_random.Next(userFromApi.RelatedProfiles.Count)];

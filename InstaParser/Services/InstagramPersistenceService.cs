@@ -55,7 +55,6 @@ public class InstagramPersistenceService : IInstagramPersistenceService
 
     private async Task CreateNewUser(InstagramUser user, ApplicationDbContext dbContext)
     {
-        _logger.LogInformation("Новый пользователь {Username}. Сохранение данных...", user.Username);
         var userEntity = _mapper.Map<InstagramUserEntity>(user);
         
         userEntity.BusinessCategoryName ??= string.Empty;
