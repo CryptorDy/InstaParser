@@ -115,10 +115,16 @@ public class InstagramWorker : IInstagramWorker
             using var scope = _scopeFactory.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
 
-            // Используем более эффективный запрос с LEFT JOIN вместо Contains
+            // Ищем профиль в RelatedProfiles, который связан с русскоязычным пользователем,
+            // и которого еще нет в таблице InstagramUsers.
             var randomProfile = await dbContext.RelatedProfiles
                 .AsNoTracking()
-                .Where(rp => !dbContext.InstagramUsers.Where(u => u.Username != rp.Username && rp.InstagramUser.Id == u.Id && u.Biography != null && Regex.IsMatch(u.Biography, "[а-яА-ЯёЁ]")).Any())
+                .Where(rp =>
+                    dbContext.InstagramUsers.Any(parent =>
+                        parent.Id == rp.InstagramUser.Id &&
+                        parent.Biography != null &&
+                        Regex.IsMatch(parent.Biography, "[а-яА-ЯёЁ]")) &&
+                    !dbContext.InstagramUsers.Any(u => u.Username == rp.Username))
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (randomProfile == null)

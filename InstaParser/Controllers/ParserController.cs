@@ -55,7 +55,7 @@ public class ParserController : ControllerBase
             .OrderBy(r => Guid.NewGuid())
             .Where(rp => !_context.InstagramUsers.Where(u => u.Username != rp.Username && rp.InstagramUser.Id == u.Id && u.Biography != null && Regex.IsMatch(u.Biography, "[а-яА-ЯёЁ]")).Any())
             .Select(p => p.Username)
-            .Take(14)
+            .Take(15)
             .ToListAsync();
 
         if (randomUsernames == null || !randomUsernames.Any())
