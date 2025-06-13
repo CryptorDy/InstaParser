@@ -64,6 +64,8 @@ public class InstagramWorker : IInstagramWorker
                     SearchLimit = 1,
                     SearchType = "user"
                 };
+
+                _logger.LogInformation($"Получаем данные для пользователя {currentUsername}");
                 var userFromApi = (await _apifyService.GetInstagramUsersDataAsync(apifyRequest)).FirstOrDefault();
 
                 if (userFromApi == null)
@@ -104,15 +106,6 @@ public class InstagramWorker : IInstagramWorker
         _logger.LogInformation("Воркер для {Username} завершил свою работу.", initialUsername);
     }
     
-    private bool IsRussian(string text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return false;
-        }
-        return Regex.IsMatch(text, @"[а-яА-ЯёЁ]");
-    }
-
     private async Task<string> GetNextUnprocessedUsernameAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Ищем случайный, еще не обработанный профиль в базе данных.");
@@ -125,7 +118,7 @@ public class InstagramWorker : IInstagramWorker
             // Используем более эффективный запрос с LEFT JOIN вместо Contains
             var randomProfile = await dbContext.RelatedProfiles
                 .AsNoTracking()
-                .Where(rp => !dbContext.InstagramUsers.Where(u => u.Username != rp.Username && rp.InstagramUser.Id == u.Id && IsRussian(u.Biography)).Any())
+                .Where(rp => !dbContext.InstagramUsers.Where(u => u.Username != rp.Username && rp.InstagramUser.Id == u.Id && u.Biography != null && Regex.IsMatch(u.Biography, "[а-яА-ЯёЁ]")).Any())
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (randomProfile == null)
