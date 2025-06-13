@@ -117,14 +117,28 @@ public class InstagramWorker : IInstagramWorker
 
             // Ищем профиль в RelatedProfiles, который связан с русскоязычным пользователем,
             // и которого еще нет в таблице InstagramUsers.
-            var randomProfile = await dbContext.RelatedProfiles
+            var query = dbContext.RelatedProfiles
                 .AsNoTracking()
                 .Where(rp =>
                     dbContext.InstagramUsers.Any(parent =>
                         parent.Id == rp.InstagramUser.Id &&
                         parent.Biography != null &&
                         Regex.IsMatch(parent.Biography, "[а-яА-ЯёЁ]")) &&
-                    !dbContext.InstagramUsers.Any(u => u.Username == rp.Username))
+                    !dbContext.InstagramUsers.Any(u => u.Username == rp.Username));
+
+            // Получаем общее количество подходящих записей
+            var totalCount = 100000;
+            
+            if (totalCount == 0)
+            {
+                _logger.LogWarning("Не удалось найти необработанные профили в базе данных.");
+                return null;
+            }
+
+            // Выбираем случайную запись, используя Skip
+            var randomIndex = _random.Next(0, totalCount);
+            var randomProfile = await query
+                .Skip(randomIndex)
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (randomProfile == null)

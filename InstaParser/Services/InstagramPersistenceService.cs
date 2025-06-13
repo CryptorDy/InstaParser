@@ -59,8 +59,12 @@ public class InstagramPersistenceService : IInstagramPersistenceService
         
         userEntity.BusinessCategoryName ??= string.Empty;
         
-        // Получаем все ID постов, которые уже существуют в базе данных
-        var allPosts = (user.LatestPosts ?? new List<InstagramPost>()).Concat(user.LatestIgtvVideos ?? new List<InstagramPost>());
+        // Объединяем посты и IGTV, удаляя возможные дубликаты по Id
+        var allPosts = (user.LatestPosts ?? new List<InstagramPost>())
+            .Concat(user.LatestIgtvVideos ?? new List<InstagramPost>())
+            .GroupBy(p => p.Id)
+            .Select(g => g.First());
+            
         var allNewPostIds = allPosts.Select(p => p.Id).ToList();
         
         if (allNewPostIds.Any())
@@ -111,7 +115,13 @@ public class InstagramPersistenceService : IInstagramPersistenceService
 
         // 1. Посты - проверяем глобальное существование в базе данных
         var existingPostIds = existingUser.Posts.Select(p => p.Id).ToHashSet();
-        var allPosts = (user.LatestPosts ?? new List<InstagramPost>()).Concat(user.LatestIgtvVideos ?? new List<InstagramPost>());
+        
+        // Объединяем посты и IGTV, удаляя возможные дубликаты по Id
+        var allPosts = (user.LatestPosts ?? new List<InstagramPost>())
+            .Concat(user.LatestIgtvVideos ?? new List<InstagramPost>())
+            .GroupBy(p => p.Id)
+            .Select(g => g.First());
+
         var allNewPostIds = allPosts.Select(p => p.Id).ToList();
         
         if (allNewPostIds.Any())
