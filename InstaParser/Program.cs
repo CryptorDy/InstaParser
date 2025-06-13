@@ -45,16 +45,21 @@ builder.Services.AddSingleton<IBackgroundTaskQueue>(ctx => new BackgroundTaskQue
 builder.Services.AddScoped<IInstagramWorker, InstagramWorker>();
 builder.Services.AddScoped<IInstagramPersistenceService, InstagramPersistenceService>();
 builder.Services.AddHostedService<QueuedHostedService>();
+builder.Services.AddTransient<ProxyHttpClientHandler>();
 
 // Сервис для работы с OpenRouter
 builder.Services.Configure<OpenRouterSettings>(builder.Configuration.GetSection("OpenRouter"));
-builder.Services.AddHttpClient<OpenRouterService>();
 builder.Services.AddScoped<IAccountAnalysisWorker, AccountAnalysisWorker>();
 
 // Регистрация сервисов для индексации аккаунтов
 builder.Services.AddHttpClient<IAccountIndexerService, AccountIndexerService>();
 builder.Services.AddSingleton<AccountIndexerWorker>();
 builder.Services.AddHostedService(provider => provider.GetRequiredService<AccountIndexerWorker>());
+
+builder.Services.AddHttpClient<OpenRouterService>(client =>
+{
+    client.Timeout = TimeSpan.FromMinutes(5);
+}).ConfigurePrimaryHttpMessageHandler<ProxyHttpClientHandler>();
 
 var app = builder.Build();
 
