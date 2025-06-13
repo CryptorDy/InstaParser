@@ -2,6 +2,9 @@ using InstaParser.Data;
 using InstaParser.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Polly;
+using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace InstaParser.Controllers;
 
@@ -51,9 +54,10 @@ public class ParserController : ControllerBase
             .AsNoTracking()
             .OrderBy(r => Guid.NewGuid())
             .Take(14)
+            .Where(rp => !_context.InstagramUsers.Where(u => u.Username != rp.Username && rp.InstagramUser.Id == u.Id && u.Biography != null && Regex.IsMatch(u.Biography, "[а-яА-ЯёЁ]")).Any())
             .Select(p => p.Username)
             .ToListAsync();
-            
+
         if (randomUsernames == null || !randomUsernames.Any())
         {
             return NotFound("В базе данных нет связанных профилей для запуска.");
