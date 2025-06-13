@@ -47,27 +47,7 @@ public class InstagramWorker : IInstagramWorker
                         .Include(u => u.RelatedProfiles)
                         .FirstOrDefaultAsync(u => u.Username == currentUsername, cancellationToken);
 
-                    if (existingUser != null)
-                    {
-                        _logger.LogInformation("Пользователь {Username} уже существует в БД. Выбираем следующего из его связей.", currentUsername);
-                        if (existingUser.RelatedProfiles != null && existingUser.RelatedProfiles.Any())
-                        {
-                            var relatedProfilesList = existingUser.RelatedProfiles.ToList();
-                            var nextProfile = relatedProfilesList[_random.Next(relatedProfilesList.Count)];
-                            currentUsername = nextProfile.Username;
-                            _logger.LogInformation("Выбран следующий профиль из существующих связей: {NextUsername}", currentUsername);
-                        }
-                        else
-                        {
-                            currentUsername = await GetNextUnprocessedUsernameAsync(cancellationToken);
-                            if (currentUsername == null)
-                            {
-                                _logger.LogWarning("Не удалось найти новых пользователей для обработки. Воркер завершает работу.");
-                                break; 
-                            }
-                        }
-                        continue; 
-                    }
+                    currentUsername = await GetNextUnprocessedUsernameAsync(cancellationToken);
                 }
 
                 // 2. Если не в БД, идем в Apify
@@ -94,36 +74,7 @@ public class InstagramWorker : IInstagramWorker
 
                 await _persistenceService.SaveUserDataAsync(userFromApi);
 
-                // 3. Решаем, куда двигаться дальше, на основе биографии
-                if (!IsRussian(userFromApi.Biography))
-                {
-                    _logger.LogInformation("Биография пользователя {Username} не на русском. Ищем случайный необработанный профиль.", currentUsername);
-                    currentUsername = await GetNextUnprocessedUsernameAsync(cancellationToken);
-                    if (currentUsername == null)
-                    {
-                        _logger.LogWarning("Не удалось найти новых пользователей для обработки. Воркер завершает работу.");
-                        break;
-                    }
-                }
-                else
-                {
-                    if (userFromApi.RelatedProfiles != null && userFromApi.RelatedProfiles.Any())
-                    {
-                        var nextProfile = userFromApi.RelatedProfiles[_random.Next(userFromApi.RelatedProfiles.Count)];
-                        currentUsername = nextProfile.Username;
-                        _logger.LogInformation("Выбран следующий профиль из связей: {NextUsername}", currentUsername);
-                    }
-                    else
-                    {
-                        _logger.LogInformation("У пользователя {Username} нет связанных профилей. Ищем случайный необработанный профиль.", currentUsername);
-                        currentUsername = await GetNextUnprocessedUsernameAsync(cancellationToken);
-                        if (currentUsername == null)
-                        {
-                            _logger.LogWarning("Не удалось найти новых пользователей для обработки. Воркер завершает работу.");
-                            break;
-                        }
-                    }
-                }
+                currentUsername = await GetNextUnprocessedUsernameAsync(cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -174,8 +125,7 @@ public class InstagramWorker : IInstagramWorker
             // Используем более эффективный запрос с LEFT JOIN вместо Contains
             var randomProfile = await dbContext.RelatedProfiles
                 .AsNoTracking()
-                .Where(rp => !dbContext.InstagramUsers.Any(u => u.Username == rp.Username))
-                .OrderBy(r => Guid.NewGuid())
+                .Where(rp => !dbContext.InstagramUsers.Where(u => u.Username != rp.Username && rp.InstagramUser.Id == u.Id && IsRussian(u.Biography)).Any())
                 .FirstOrDefaultAsync(cancellationToken);
 
             if (randomProfile == null)
