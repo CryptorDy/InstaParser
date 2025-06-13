@@ -46,7 +46,7 @@ namespace InstaParser.Services
                 var accountsToIndex = await _dbContext.AccountAnalyses
                     .Include(a => a.InstagramUser)
                     .Where(a => !a.Indexed && !a.IsDanger && !a.Description.Contains("Biography not in Russian."))
-                    .Take(100)
+                    .Take(190)
                     .ToListAsync();
 
                 _logger.LogInformation("Найдено {0} аккаунтов для индексации", accountsToIndex.Count);

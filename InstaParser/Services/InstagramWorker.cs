@@ -1,7 +1,9 @@
 using InstaParser.Data;
 using InstaParser.Models;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
+using System.Threading;
 
 namespace InstaParser.Services;
 
@@ -17,6 +19,8 @@ public class InstagramWorker : IInstagramWorker
     private readonly IInstagramPersistenceService _persistenceService;
     private readonly IServiceScopeFactory _scopeFactory;
     private static readonly Random _random = new();
+    private static readonly ConcurrentBag<string> _usernameCache = new();
+    private static readonly SemaphoreSlim _cacheUpdateLock = new(1, 1);
 
     public InstagramWorker(ILogger<InstagramWorker> logger,
         ApifyService apifyService,
@@ -108,53 +112,75 @@ public class InstagramWorker : IInstagramWorker
     
     private async Task<string> GetNextUnprocessedUsernameAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Ищем случайный, еще не обработанный профиль в базе данных.");
-        
-        try 
+        try
         {
-            using var scope = _scopeFactory.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            _logger.LogInformation("Ищем случайный, еще не обработанный профиль.");
 
-            // Ищем профиль в RelatedProfiles, который связан с русскоязычным пользователем,
-            // и которого еще нет в таблице InstagramUsers.
-            var query = dbContext.RelatedProfiles
-                .AsNoTracking()
-                .Where(rp =>
-                    dbContext.InstagramUsers.Any(parent =>
-                        parent.Id == rp.InstagramUser.Id &&
-                        parent.Biography != null &&
-                        Regex.IsMatch(parent.Biography, "[а-яА-ЯёЁ]")) &&
-                    !dbContext.InstagramUsers.Any(u => u.Username == rp.Username));
-
-            // Получаем общее количество подходящих записей
-            var totalCount = 100000;
-            
-            if (totalCount == 0)
+            if (_usernameCache.TryTake(out var username))
             {
-                _logger.LogWarning("Не удалось найти необработанные профили в базе данных.");
-                return null;
+                _logger.LogInformation("Найден профиль из кэша: {NextUsername}", username);
+                return username;
             }
 
-            // Выбираем случайную запись, используя Skip
-            var randomIndex = _random.Next(0, totalCount);
-            var randomProfile = await query
-                .Skip(randomIndex)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (randomProfile == null)
+            await _cacheUpdateLock.WaitAsync(cancellationToken);
+            try
             {
-                _logger.LogWarning("Не удалось найти необработанные профили в базе данных.");
-                return null;
+                if (_usernameCache.IsEmpty)
+                {
+                    _logger.LogInformation("Кэш пуст. Заполняем кэш из базы данных.");
+                    using var scope = _scopeFactory.CreateScope();
+                    var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+                    var newProfiles = await dbContext.RelatedProfiles
+                        .AsNoTracking()
+                        .Where(rp =>
+                            dbContext.InstagramUsers.Any(parent =>
+                                parent.Id == rp.InstagramUser.Id &&
+                                parent.Biography != null &&
+                                Regex.IsMatch(parent.Biography, "[а-яА-ЯёЁ]")) &&
+                            !dbContext.InstagramUsers.Any(u => u.Username == rp.Username))
+                        .Select(rp => rp.Username)
+                        .Take(10000)
+                        .ToListAsync(cancellationToken);
+
+                    if (newProfiles.Any())
+                    {
+                        _logger.LogInformation("Загружено {Count} новых профилей в кэш.", newProfiles.Count);
+                        foreach (var profile in newProfiles)
+                        {
+                            _usernameCache.Add(profile);
+                        }
+                    }
+                    else
+                    {
+                        _logger.LogWarning("Не удалось найти необработанные профили в базе данных для пополнения кэша.");
+                        return null;
+                    }
+                }
+            }
+            finally
+            {
+                _cacheUpdateLock.Release();
             }
 
-            _logger.LogInformation("Найден случайный необработанный профиль: {NextUsername}", randomProfile.Username);
-            return randomProfile.Username;
+            if (_usernameCache.TryTake(out username))
+            {
+                _logger.LogInformation("Найден профиль из свежезаполненного кэша: {NextUsername}", username);
+                return username;
+            }
+
+            _logger.LogWarning("Не удалось получить профиль из кэша после пополнения.");
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogInformation("Отмена операции при получении нового профиля.");
+            throw;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка при получении следующего необработанного профиля из базы данных.");
-            // Возвращаем резервное имя пользователя в случае ошибки
-            return "instagram"; // Официальный аккаунт Instagram как резервный вариант
+            _logger.LogError(ex, "Ошибка при получении следующего необработанного профиля.");
+            return "instagram"; 
         }
     }
 } 
