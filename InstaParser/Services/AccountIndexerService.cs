@@ -23,7 +23,7 @@ namespace InstaParser.Services
         private readonly ApplicationDbContext _dbContext;
         private readonly HttpClient _httpClient;
         private readonly ILogger<AccountIndexerService> _logger;
-        private readonly string _indexerUrl = "https://cryptordy-vecdord-f3fa.twc1.net/add-items";
+        private readonly string _indexerUrl = "https://cryptordy-vecdord-8e31.twc1.net/add-items";
 
         public AccountIndexerService(
             ApplicationDbContext dbContext,
