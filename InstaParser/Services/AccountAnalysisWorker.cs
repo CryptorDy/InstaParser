@@ -76,7 +76,7 @@ public class AccountAnalysisWorker : IAccountAnalysisWorker
             var availableUsersQuery = _dbContext.InstagramUsers
                 .Where(u => u.AccountAnalysis == null &&
                             u.FollowersCount >= 5000 &&
-                            u.FollowersCount <= 200000 &&
+                            u.FollowersCount <= 500000 &&
                             !string.IsNullOrEmpty(u.Biography));
 
             var totalCount = await availableUsersQuery.CountAsync(stoppingToken);

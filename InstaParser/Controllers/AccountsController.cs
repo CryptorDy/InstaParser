@@ -37,7 +37,6 @@ public class AccountsController : ControllerBase
 
             var accounts = await _context.InstagramUsers
                 .AsNoTracking()
-                .Include(u => u.Posts)
                 .Where(u => normalizedUsernames.Contains(u.Username.ToLower()))
                 .ToListAsync();
 
