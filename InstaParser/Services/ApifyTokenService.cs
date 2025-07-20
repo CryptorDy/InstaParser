@@ -25,12 +25,12 @@ namespace InstaParser.Services
 
             var thirtyOneDaysAgo = DateTime.UtcNow.AddDays(-31);
 
-            var tokenEntity = await _context.ApifyTokens
+            var tokenEntitys = await _context.ApifyTokens
                 .Where(t => t.LastUsedDate == null || t.LastUsedDate <= thirtyOneDaysAgo)
                 .OrderBy(t => t.LastUsedDate)
-                .FirstOrDefaultAsync();
+                .ToListAsync();
 
-            //var tokenEntity = tokenEntitys.Skip(2).FirstOrDefault();
+            var tokenEntity = tokenEntitys.Skip(2).FirstOrDefault();
 
             if (tokenEntity == null)
             {
